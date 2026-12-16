@@ -1,4 +1,15 @@
 node_modules/
 .dev-server.log
 .dev-server.pid
+*.log*
+*.pid
+*.out
+verify-*.png
+preview-*.png
+artifacts/
+dataset/
 .venv/
+data/
+
+.python-packages/
+.venv-data/

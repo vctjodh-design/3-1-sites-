@@ -6,10 +6,35 @@
   "description": "Football fixtures, results and 1X2 odds scraped from BetExplorer",
   "scripts": {
     "start": "node server.js",
+    "check:globals": "node scripts/check-globals.mjs",
     "dev": "node server.js",
-    "setup:statshub": "python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt"
+    "db:migrate": "node scripts/migrate-history.mjs",
+    "db:bench": "node scripts/bench-storage.mjs",
+    "setup:statshub": "python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt",
+    "db:features": "node scripts/build-features.mjs",
+    "db:scoring": "node scripts/build-scoring.mjs",
+    "model:train:drl": "node scripts/train-drl.mjs",
+    "db:features:verify": "node scripts/build-features.mjs --cutoff 2023-01-01 --verify",
+    "model:train": "node scripts/train-model.mjs",
+    "model:train:raw": "node scripts/fit-raw-model.mjs && node scripts/train-drl.mjs",
+    "db:predict": "node scripts/predict-corpus.mjs",
+    "data:export": "node scripts/export-dataset.mjs",
+    "model:train:gbm": "node scripts/export-dataset.mjs && .venv/bin/python scripts/train_gbm.py",
+    "odds:sharp": "node scripts/import-sharp-odds.mjs",
+    "model:train:sharp": ".venv/bin/python scripts/train_sharp.py",
+    "setup:python": "python3 -m venv .venv && .venv/bin/pip install --upgrade pip && .venv/bin/pip install lightgbm scikit-learn pandas numpy curl_cffi",
+    "check:odds": "node scripts/check-odds-free.mjs",
+    "model:context": "node scripts/train-context-net.mjs",
+    "model:score": "node scripts/train-score-net.mjs",
+    "model:train:halves": "node scripts/train-second-half.mjs",
+    "model:train:evidence": "node scripts/train-goal-evidence.mjs",
+    "model:train:incidents": "node scripts/train-incident-model.mjs",
+    "check:incidents": "node scripts/check-incidents.mjs",
+    "model:train:analysis": "node scripts/train-analysis-model.mjs",
+    "check:analysis": "node scripts/check-analysis.mjs"
   },
   "dependencies": {
+    "better-sqlite3": "^13.2.0",
     "cheerio": "^1.2.0",
     "express": "^4.22.3"
   }

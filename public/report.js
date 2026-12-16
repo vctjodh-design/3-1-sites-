@@ -415,9 +415,9 @@ function reportWhy(data) {
 
   if (data.prematch) {
     const prices = [
-      ['1', home, bestPrice(data.prematch['1x2'], '1')],
+      ['1', 'the home win', bestPrice(data.prematch['1x2'], '1')],
       ['X', 'the draw', bestPrice(data.prematch['1x2'], 'X')],
-      ['2', away, bestPrice(data.prematch['1x2'], '2')],
+      ['2', 'the away win', bestPrice(data.prematch['1x2'], '2')],
     ].filter((entry) => entry[2]);
     if (prices.length === 3) {
       const favourite = prices.reduce((best, entry) =>
@@ -428,7 +428,7 @@ function reportWhy(data) {
       add(
         2,
         'Pre-match context',
-        `${favourite[1]} were the favourites at ${favourite[2].value.toFixed(2)}; ${landed[1]} were priced ${landed[2].value.toFixed(
+        `The market made ${favourite[1]} the favourite at ${favourite[2].value.toFixed(2)}; ${landed[1]} was priced ${landed[2].value.toFixed(
           2,
         )}.`,
         `The market ${resultColumn === favourite[0] ? 'called the result' : 'was beaten'}. This is context, not a cause: the reasons above come from what happened on the pitch.`,
@@ -495,7 +495,7 @@ function reportWhy(data) {
     },
     {
       label: 'Result',
-      verdict: score.home > score.away ? `${home} win` : score.home < score.away ? `${away} win` : 'Draw',
+      verdict: score.home > score.away ? 'Home win' : score.home < score.away ? 'Away win' : 'Draw',
       reason: factors[0]?.summary || 'See the reasons below.',
     },
   ];

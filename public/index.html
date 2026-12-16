@@ -4,16 +4,41 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
-    <meta name="description" content="Football fixtures, results, match details and 1X2 odds for any date, scraped from BetExplorer." />
+    <meta name="description" content="Football fixtures for any date from tracked competitions, with results, match details and 1X2 odds from BetExplorer." />
     <title>Football Fixtures</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f7f8f9'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2323272d' stroke-width='2'/%3E%3Cpath d='M16 8l3.2 2.3-1.2 3.7h-4L12.8 10.3z' fill='%2323272d'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=14" />
+    <link rel="stylesheet" href="/styles.css?v=87" />
   </head>
   <body>
     <div class="app">
+      <nav class="app-tabs" aria-label="App sections">
+        <button class="app-tab is-active" id="tab-fixtures" type="button" data-view="fixtures">Fixtures</button>
+        <button class="app-tab" id="tab-predict" type="button" data-view="predict">Predictions</button>
+        <button class="app-tab" id="tab-process" type="button" data-view="process">Process</button>
+        <button class="app-tab" id="tab-database" type="button" data-view="database">Database</button>
+        <button class="app-tab" id="tab-datasets" type="button" data-view="datasets">Datasets</button>
+        <button class="app-tab" id="tab-models" type="button" data-view="models">Models</button>
+        <button class="app-tab" id="tab-dna" type="button" data-view="dna">DNA</button>
+        <button class="app-tab" id="tab-lab" type="button" data-view="lab">Feature lab</button>
+        <button class="app-tab" id="tab-reality" type="button" data-view="reality">Simulation</button>
+        <button class="app-tab" id="tab-unexpected" type="button" data-view="unexpected">Unexpected</button>
+        <button class="app-tab" id="tab-late" type="button" data-view="late">Late goals</button>
+        <button class="app-tab" id="tab-second" type="button" data-view="second">Second half</button>
+        <button class="app-tab" id="tab-incidents" type="button" data-view="incidents">Incidents</button>
+        <button class="app-tab" id="tab-analysis" type="button" data-view="analysis">Analysis</button>
+        <button class="app-tab" id="tab-match" type="button" data-view="match">Match</button>
+        <button class="app-tab" id="tab-slip" type="button" data-view="slip">Bet slip</button>
+        <button class="app-tab" id="tab-data" type="button" data-view="library">Data</button>
+      </nav>
+      <button class="job-strip" id="job-strip" type="button" hidden>
+        <span class="job-strip-dot" aria-hidden="true"></span>
+        <span class="job-strip-text"><b id="job-strip-title">Processing…</b> <span id="job-strip-meta"></span></span>
+        <span class="job-strip-track" aria-hidden="true"><span id="job-strip-fill"></span></span>
+        <span class="job-strip-pct" id="job-strip-pct"></span>
+      </button>
       <div id="list-view">
         <header class="topbar">
           <div class="date-pill">
@@ -78,7 +103,7 @@
         </div>
 
         <footer class="foot">
-          <span>Only fixtures listed on both <a href="https://www.betexplorer.com/" target="_blank" rel="noopener noreferrer">BetExplorer</a> and <a href="https://www.statshub.com/" target="_blank" rel="noopener noreferrer">StatsHub</a></span>
+          <span>Every fixture <a href="https://www.betexplorer.com/" target="_blank" rel="noopener noreferrer">BetExplorer</a> lists for the date in a tracked competition. Cups, youth, women's and lower regional leagues outside the competition table are filtered out before they reach this board. StatsHub is attached where its fixture matches; the rest are still shown and their stats are marked unavailable.</span>
           <span id="foot-time">Odds from BetExplorer · kick-off times as listed there.</span>
         </footer>
       </div>
@@ -107,8 +132,842 @@
       </section>
     </div>
 
-    <script src="/app.js?v=14" defer></script>
-    <script src="/report.js?v=14" defer></script>
-    <script src="/detail.js?v=14" defer></script>
+    <section class="page" id="process-view" hidden aria-label="Process history">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Process history</h1>
+          <p>Pick a date, press <b>Process</b>, and every match for that day is fetched and stored in the database: score and outcome, closing odds for every market, the pre-match table, form and player records (the match itself is excluded from all pre-match figures), the actual goal timeline and incidents, and a data-derived explanation of why the result happened. Only the tracked competitions are processed — the tiers in the competition table, not cups, youth, women's or lower regional leagues — and within them there is no requirement that StatsHub lists the fixture too, so the only matches left out are the ones missing a detail the record needs.</p>
+        </div>
+        <div class="card">
+          <div class="process-row">
+            <label class="field"><span>Single date</span><input id="process-date" type="date" data-date-picker /></label>
+            <label class="field"><span>Range start</span><input id="process-start" type="date" data-date-picker data-date-empty="Choose start" data-date-clear="1" /></label>
+            <label class="field"><span>Range end</span><input id="process-end" type="date" data-date-picker data-date-empty="Choose end" data-date-clear="1" /></label>
+            <label class="field"><span>Limit per date (0 = all)</span><input id="process-limit" type="number" min="0" max="1000" value="0" /></label>
+            <button class="btn primary" id="process-btn" type="button">Process</button>
+            <button class="btn" id="process-today-btn" type="button">Today</button>
+            <button class="btn" id="process-yesterday-btn" type="button">Yesterday</button>
+          </div>
+          <div class="process-actions">
+            <span class="hint">Fill <b>Range start</b> and <b>Range end</b> to process a whole window; leave both empty to use the single date. Past dates are best — finished scores become the stored outcome. Only tracked competitions are processed. A fixture without a match page or a final score is skipped, listed in the log and never stored.</span>
+            <span class="hint" id="process-db-state">Checking database…</span>
+          </div>
+          <div class="progress" id="process-progress" hidden>
+            <div class="progress-meta" id="process-current"></div>
+            <div class="progress-bar"><span id="process-bar-fill"></span></div>
+            <div class="progress-meta" id="process-meta"></div>
+            <div class="table-scroll" id="process-dates"></div>
+          </div>
+          <pre class="log" id="process-log" aria-live="polite"></pre>
+          <div id="process-result"></div>
+        </div>
+        <div class="card" id="upcoming-card">
+          <h2>Date — pre-match processing</h2>
+          <p class="hint">Pick the date you want to predict and press <b>Process date</b>. Every fixture on that card in a tracked competition is stored with its pre-match record: the fixture's own recorded 1X2 board price and kick-off, plus each side's last five stored matches, column by column. The fixture being predicted is never part of its own inputs — only matches dated before it are read — and nothing is averaged, summed or estimated: a value the database does not hold stays recorded as unavailable. Then open the <b>Predictions</b> tab and press Predict. A date that has already been played works the same way: finished fixtures are stored and scored too, and the match's own result never reaches its inputs.</p>
+          <div class="process-row">
+            <label class="field"><span>Date</span><input id="upcoming-date" type="date" data-date-picker /></label>
+            <label class="field"><span>Limit (0 = all)</span><input id="upcoming-limit" type="number" min="0" max="1000" value="0" /></label>
+            <button class="btn primary" id="upcoming-btn" type="button">Process date</button>
+            <button class="btn" id="upcoming-tomorrow-btn" type="button">Tomorrow</button>
+            <button class="btn" id="upcoming-open-btn" type="button">Open Predictions</button>
+          </div>
+          <div class="process-actions">
+            <span class="hint">Skipped: anything live, postponed, cancelled, abandoned or suspended. Finished fixtures are stored and scored — only matches dated before them are read, so their own result stays out of their inputs.</span>
+            <span class="hint" id="upcoming-state"></span>
+          </div>
+          <pre class="log" id="upcoming-log" aria-live="polite"></pre>
+          <div id="upcoming-result"></div>
+        </div>
+        <div class="card">
+          <h2>How it works</h2>
+          <ol class="how">
+            <li>Loads the date's fixtures from the tracked competitions only and attaches StatsHub wherever it finds the same fixture. The allowlist is applied where the board is fetched, so a competition outside the table never reaches the Fixtures tab, the Process lane or the pre-match lane — and a match already stored from one is removed from the database. There is no both-sources requirement: a fixture StatsHub does not list is still processed, with its StatsHub block recorded as unavailable rather than filled in.</li>
+            <li>For each match, stores the result plus BetExplorer closing boards for 1X2, Over/Under, Asian Handicap, Draw No Bet, Double Chance and BTTS; the pre-match table, last matches and per-player form from StatsHub; Soccerway's goal timeline, cards, line-ups and half-by-half stats of what actually happened; and the scoring timings — every goal minute, the first goal's minute and side, and the 15-minute split — which the Database tab reads back with the analysis.</li>
+            <li>Builds a written explanation from those numbers only — closing prices, form, xG, shots, the scoring sequence, absences — and records which data is missing instead of guessing. The processed match is always excluded from its own pre-match averages.</li>
+            <li>When the dates finish, it rebuilds the rating store and the pre-match feature store, then scores every match it just stored with Model 1 and stores the scoring timings. Every new row opens with its features, its stored prediction and the deep RL read beside the explanation — no separate script to run.</li>
+            <li>Only matches with the details a record needs are stored: a match page and a final score. Anything unfinished, postponed, abandoned, suspended or without a match page is skipped and logged, so every record in the database has a real outcome and a real source.</li>
+            <li>Re-processing the same date updates records in place — depth grows, duplicates do not. A match is identified by date, teams and URL, so the same fixture can never be stored twice.</li>
+            <li>Every processed date is listed under <b>Database → Processed dates</b>, with its match count and outcome split.</li>
+            <li>Browse everything under the <b>Database</b> tab.</li>
+          </ol>
+          <p class="hint">Honest note: this is the data foundation for research. Football has huge variance — no model can guarantee 100%. But a clean, massive history is the only way to measure what actually predicts outcomes.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="database-view" hidden aria-label="Historical database">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Historical database</h1>
+          <p>Every processed match, with its outcome saved alongside the pre-match clues and the scoring timings: when each goal went in, which side scored first and how early. Filter by date, outcome or league, open a row for the full snapshot and the analysis read (form windows, venue splits, head-to-head, goal timing), or delete a single match / the whole database (with typed confirmation) to start a fresh upload.</p>
+        </div>
+        <div class="stat-grid" id="db-stats"></div>
+        <div class="card">
+          <div class="db-dates-head">
+            <h2>Processed dates</h2>
+            <span class="hint" id="db-dates-count"></span>
+          </div>
+          <p class="hint">Every date with at least one stored match. Click a date to filter the table below. Re-processing a date updates its matches — the same fixture is never stored twice.</p>
+          <div class="db-dates" id="db-dates"></div>
+        </div>
+        <div class="card">
+          <div class="db-dates-head">
+            <h2>Intelligence tables</h2>
+            <span class="hint" id="db-intel-meta"></span>
+          </div>
+          <p class="hint">The shared layers written for every processed match: identity, the full match record, team form windows, the 19-match player windows, availability, replacement quality, events and odds. Counts are rows in this database right now.</p>
+          <div class="db-table-wrap"><table class="db-table">
+            <thead><tr><th>Table</th><th>Rows</th><th>Matches</th></tr></thead>
+            <tbody id="db-intel"></tbody>
+          </table></div>
+        </div>
+        <div class="card">
+          <div class="db-filters">
+            <label class="field"><span>Date</span><input id="db-date" type="date" data-date-picker /></label>
+            <label class="field"><span>Outcome</span><select id="db-outcome"><option value="">All</option><option value="1">Home win (1)</option><option value="X">Draw (X)</option><option value="2">Away win (2)</option></select></label>
+            <label class="field grow"><span>Search team / league</span><input id="db-q" type="search" placeholder="Arsenal, Premier League…" /></label>
+            <button class="btn" id="db-refresh" type="button">Refresh</button>
+            <button class="btn danger" id="db-delete-all" type="button">Delete all…</button>
+            <span class="hint" id="db-count"></span>
+          </div>
+          <div id="db-confirm"></div>
+          <div class="db-table-wrap"><table class="db-table">
+            <thead><tr><th>Date</th><th>League</th><th>Home</th><th>Score</th><th>Away</th><th>Outcome</th><th>First goal</th><th>Goals</th><th>1X2 odds</th><th>Standings</th><th>Why</th><th></th></tr></thead>
+            <tbody id="db-rows"></tbody>
+          </table></div>
+          <div id="db-empty" class="empty" hidden>No records yet. Go to the <b>Process</b> tab, pick a date, and press Process.</div>
+          <div id="db-detail"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="datasets-view" hidden aria-label="Datasets">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Datasets</h1>
+          <p>Both collections in one table. <b>Website</b> rows are matches the app processed from BetExplorer, with explanations, player form and events. <b>CSV import</b> rows come from the Club-Football-Match-Data file: 2000 to 2026, 39 divisions, with full-time and half-time scores and 1X2 odds, and no explanation. Filter by source, date or a team name.</p>
+        </div>
+        <div class="stat-grid" id="ds-stats"></div>
+        <div class="card">
+          <div class="db-filters">
+            <label class="field"><span>Source</span><select id="ds-source"><option value="">Both</option><option value="scraped">Website (scraped)</option><option value="import">CSV import</option></select></label>
+            <label class="field"><span>Date</span><input id="ds-date" type="date" data-date-picker /></label>
+            <label class="field grow"><span>Search team / league</span><input id="ds-q" type="search" placeholder="Arsenal, Ligue 1…" /></label>
+            <button class="btn" id="ds-refresh" type="button">Refresh</button>
+            <span class="hint" id="ds-count"></span>
+          </div>
+          <div class="db-table-wrap"><table class="db-table">
+            <thead><tr><th>Date</th><th>Home</th><th>Score</th><th>Away</th></tr></thead>
+            <tbody id="ds-rows"></tbody>
+          </table></div>
+          <p class="hint">Tap a row to show every stored field for that match: half-time score, venue, referee, match stats, odds, recent form, table place and team news.</p>
+          <div class="ds-detail-panel" id="ds-detail-out" hidden></div>
+          <div class="process-row">
+            <button class="btn" id="ds-newer" type="button">Newer</button>
+            <button class="btn" id="ds-older" type="button">Older</button>
+          </div>
+          <div id="ds-empty" class="empty" hidden>No rows for this filter.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="predict-view" hidden aria-label="Predictions">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Predictions</h1>
+          <p>This tab tests the models on its own records: pick any date — ahead or already played — press <b>Process date</b> to store that date's pre-match fixtures here, then <b>Predict</b> or <b>Predict all</b>. The historical database is not consulted about whether a date may be tested. Above the card, <b>Context picks</b> ranks the day with the deep context net — pre-match structure only (Elo, table, form, venue, rest, style, league priors, head-to-head), no price and no market input. Each fixture shows 1X2, both teams to score, over/under 2.5, expected goals and the top three scorelines from both served models — the deep reinforcement model and the pre-match Model 1.</p>
+        </div>
+        <div class="card">
+          <div class="process-row">
+            <label class="field"><span>Date</span><input id="predict-date" type="date" data-date-picker /></label>
+            <button class="btn" id="predict-load" type="button">Load</button>
+            <button class="btn" id="predict-process-btn" type="button">Process date</button>
+            <button class="btn primary" id="predict-all" type="button">Predict all</button>
+            <button class="btn danger" id="predict-delete-date" type="button">Delete date</button>
+            <span class="hint" id="predict-meta">Checking…</span>
+          </div>
+          <div id="predict-result"></div>
+          <div class="predict-list" id="predict-list" aria-live="polite"></div>
+          <div id="predict-empty" class="empty" hidden>
+            <p>No pre-match record is stored for this date yet.</p>
+            <p class="hint">Press <b>Process date</b> above to store this date's fixtures here. The Prediction tab keeps its own records: any date is processed, past or future, without needing its result in the historical database.</p>
+            <div class="predict-dates" id="predict-dates" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="models-view" hidden aria-label="Models">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Models</h1>
+          <p>The served stack is two models. <strong>Model 1</strong> reads the pre-match block and the closing market, then emits expected goals and the home win, draw and away win probabilities; it stays the priced benchmark. <strong>The deep reinforcement model</strong> is the served prediction: a Poisson scoring environment learns each side's goal rate from earlier results only, a deep Q-network learns by self-play which of five tactical modes to play in each 15-minute block, and the greedy policy rolled out against itself gives the home win, draw and away win probabilities, the goals and the goal-timing distribution. It never reads a price. Retraining here refits both and rescores the corpus.</p>
+        </div>
+        <div class="stat-grid" id="model-stats"></div>
+        <div class="card">
+          <div class="db-dates-head"><h2>Served models</h2><span class="hint" id="served-meta"></span></div>
+          <div class="served-models" id="served-rows"></div>
+          <p class="hint" id="served-note"></p>
+          <div id="served-eval"></div>
+        </div>
+        <div class="card">
+          <h2>Retrain the served stack</h2>
+          <p class="hint">Rebuilds the rating and pre-match feature stores, exports the full production matrix, refits Model 1, then fits the deep reinforcement model (environment, goal shape, self-play Q-learning) and rewrites the served artifact. A full refit takes a few minutes; this page tracks the job to completion.</p>
+          <div class="process-row">
+            <button class="btn primary" id="model-train-btn" type="button">Retrain served stack</button>
+          </div>
+          <div class="progress">
+            <div class="progress-bar"><span id="model-train-progress"></span></div>
+            <p class="progress-meta" id="model-train-status">Idle — press retrain to refit the served stack.</p>
+          </div>
+          <ol class="model-steps" id="model-train-steps"></ol>
+          <div id="model-train-result"></div>
+          <pre class="log" id="model-train-log">No run yet.</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="dna-view" hidden aria-label="Football DNA">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Football DNA</h1>
+          <p>Pick a date and press Investigate. Every fixture on the date is read in three layers: what the two sides have actually done, what their plans project against each other, and whether the chances get taken. The answer is the slip — one selection per match, with the execution reason that earned it. Fixtures that clear nothing are counted, not listed.</p>
+        </div>
+        <div class="card">
+          <div class="process-row">
+            <div class="field">
+              <span>Date</span>
+              <button class="btn dna-date-btn" id="dna-date-open" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <span id="dna-date-label">Choose a date</span>
+                <span aria-hidden="true">📅</span>
+              </button>
+              <input id="dna-date" type="hidden" />
+            </div>
+            <button class="btn primary" id="dna-investigate" type="button">Investigate</button>
+            <button class="btn" id="dna-prev" type="button">Earlier date</button>
+            <button class="btn" id="dna-next" type="button">Later date</button>
+            <button class="btn" id="dna-record" type="button">Slip record</button>
+            <button class="btn" id="dna-simulate" type="button">Reality sim</button>
+            <button class="btn primary" id="dna-reality" type="button">Reality engine</button>
+            <button class="btn" id="dna-scorelines" type="button">Scorelines</button>
+          </div>
+          <div class="dna-cal" id="dna-cal" role="dialog" aria-label="Choose a date" hidden>
+            <div class="cal-head">
+              <button class="cal-nav" id="dna-cal-prev" type="button" aria-label="Previous month">‹</button>
+              <div class="cal-month" id="dna-cal-month" aria-live="polite"></div>
+              <button class="cal-nav" id="dna-cal-next" type="button" aria-label="Next month">›</button>
+            </div>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+            </div>
+            <div class="cal-grid" id="dna-cal-grid"></div>
+            <div class="cal-foot"><button class="cal-today" id="dna-cal-today" type="button">Jump to today</button></div>
+          </div>
+          <p class="hint">Built from fixtures already stored for that date. Store an empty date in the Process tab first; a date that has already been played is replayed from the results and scored.</p>
+        </div>
+        <div class="card" id="dna-match-card">
+          <p class="dna-kicker">Match DNA · three pillars</p>
+          <div class="process-row">
+            <div class="field">
+              <span>Match on the chosen date</span>
+              <select id="dna-match-select" class="dna-match-select" aria-label="Choose a match to read">
+                <option value="">Choose a date first</option>
+              </select>
+            </div>
+            <button class="btn primary" id="dna-match-run" type="button">Analyse match</button>
+          </div>
+          <p class="hint">Reads one fixture in three pillars: historical performances, tactical expectations and planning, then reality execution and sporting weakness. Every sentence carries the number behind it, and no odds or prices are read.</p>
+        </div>
+        <div id="dna-match-out"></div>
+        <div class="card dna-test-card">
+          <p class="dna-kicker">DNA test</p>
+          <div class="process-row">
+            <div class="field">
+              <span>Outcome</span>
+              <div class="dna-choice" id="dna-test-outcome" role="radiogroup" aria-label="Outcome">
+                <button type="button" class="dna-choice-btn" data-value="1" role="radio" aria-checked="false">Home win</button>
+                <button type="button" class="dna-choice-btn" data-value="X" role="radio" aria-checked="false">Draw</button>
+                <button type="button" class="dna-choice-btn" data-value="2" role="radio" aria-checked="false">Away win</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>First goal</span>
+              <div class="dna-choice" id="dna-test-first" role="radiogroup" aria-label="First goal">
+                <button type="button" class="dna-choice-btn" data-value="1-15" role="radio" aria-checked="false">1–15′</button>
+                <button type="button" class="dna-choice-btn" data-value="16-30" role="radio" aria-checked="false">16–30′</button>
+                <button type="button" class="dna-choice-btn" data-value="31-45" role="radio" aria-checked="false">31–45′</button>
+                <button type="button" class="dna-choice-btn" data-value="46-60" role="radio" aria-checked="false">46–60′</button>
+                <button type="button" class="dna-choice-btn" data-value="61-75" role="radio" aria-checked="false">61–75′</button>
+                <button type="button" class="dna-choice-btn" data-value="76+" role="radio" aria-checked="false">76′ +</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Both teams score</span>
+              <div class="dna-choice" id="dna-test-btts" role="radiogroup" aria-label="Both teams score">
+                <button type="button" class="dna-choice-btn" data-value="yes" role="radio" aria-checked="false">Yes</button>
+                <button type="button" class="dna-choice-btn" data-value="no" role="radio" aria-checked="false">No</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Total goals</span>
+              <div class="dna-choice" id="dna-test-ou25" role="radiogroup" aria-label="Total goals">
+                <button type="button" class="dna-choice-btn" data-value="over" role="radio" aria-checked="false">Over 2.5</button>
+                <button type="button" class="dna-choice-btn" data-value="under" role="radio" aria-checked="false">Under 2.5</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Matches to list</span>
+              <div class="dna-stepper">
+                <button type="button" class="dna-step" data-step="-1" aria-label="Fewer matches">−</button>
+                <input id="dna-test-limit" type="number" min="1" max="50" step="1" value="10" inputmode="numeric" aria-label="Matches to list" />
+                <button type="button" class="dna-step" data-step="1" aria-label="More matches">+</button>
+              </div>
+            </div>
+            <button class="btn primary" id="dna-test-run" type="button">Run test</button>
+          </div>
+          <p class="hint">Tap only the traits you want: every section you leave empty is ignored, so one trait on its own works, and tapping a green chip again clears it. Picks the fixtures on the selected date most likely to finish with them: outcome, both-teams-score and the 2.5 line from the prices stored for each fixture, the first-goal window from this record's timing at the goals total those prices imply. A date that has already been played lists the matches that actually carried it.</p>
+        </div>
+        <div id="dna-test-out"></div>
+        <div id="dna-report"></div>
+        <div id="dna-sim"></div>
+        <div id="dna-reality-out"></div>
+        <div id="dna-scorelines-out"></div>
+        <div id="dna-ledger"></div>
+      </div>
+    </section>
+
+    <section class="page" id="lab-view" hidden aria-label="Feature lab">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Feature lab</h1>
+          <p>Which pre-match features actually carry the goals, both-teams-to-score, the result and the first-goal minute? Every candidate below is measured on this record alone: ranked on a validation slice, then scored on dates the model never saw. Team form, league rates, the table and head-to-head are written only after a whole match day is snapshotted, and no in-match value — shots, xG, corners, the half-time score — is ever read as an input. The closing price is listed as the benchmark to beat, not as a discovery.</p>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2>Discovery run</h2><span class="hint" id="lab-meta">Loading…</span></div>
+          <div class="lab-targets" id="lab-targets" role="tablist" aria-label="Targets"></div>
+          <div class="lab-tiles" id="lab-overview"></div>
+          <div class="process-row">
+            <button class="btn" id="lab-run" type="button">Discover again</button>
+            <span class="hint" id="lab-run-status"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2 id="lab-target-title">Leaderboard</h2><span class="hint" id="lab-target-meta"></span></div>
+          <div id="lab-models"></div>
+          <div class="db-table-wrap" id="lab-board"></div>
+          <p class="hint" id="lab-note"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="reality-view" hidden aria-label="Reality simulation">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Reality simulation</h1>
+          <p>Lay a path through the finished record, then pour the simulation down it. The path is the whole stored history in the order it was played, cut into stages. The channel is a fixed order of gates — level, venue, attack, leak, form, the league, the gap between the two sides — and both sides of every fixture are pushed through the same walls. No odds are read: the channel works from the results alone. A run scores candidate weight vectors on real matches, one scored match per sample: a candidate is ranked by the probability it gave the goals that were actually played, and the vector that scores the record best is kept. Nothing after kick-off is read, so the simulation never sees the answer it is being asked to select.</p>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2>1 · Lay the path</h2><span class="hint" id="sim-path-meta">Not laid yet.</span></div>
+          <p class="hint">The path is read in date order, once. Team state is written after each fixture's own row and league rates are running averages of earlier matches — so a stage can only learn from the stages above it.</p>
+          <div class="process-row">
+            <div class="field">
+              <span>From</span>
+              <button class="btn dna-date-btn" id="sim-from-open" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <span id="sim-from-label">Any date</span>
+                <span aria-hidden="true">📅</span>
+              </button>
+              <input id="sim-from" type="hidden" />
+            </div>
+            <div class="field">
+              <span>To</span>
+              <button class="btn dna-date-btn" id="sim-to-open" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <span id="sim-to-label">Any date</span>
+                <span aria-hidden="true">📅</span>
+              </button>
+              <input id="sim-to" type="hidden" />
+            </div>
+            <div class="field">
+              <span>Stages</span>
+              <div class="dna-choice" id="sim-folds" role="radiogroup" aria-label="Stages">
+                <button type="button" class="dna-choice-btn" data-value="4" role="radio" aria-checked="false">4</button>
+                <button type="button" class="dna-choice-btn is-on" data-value="8" role="radio" aria-checked="true">8</button>
+                <button type="button" class="dna-choice-btn" data-value="12" role="radio" aria-checked="false">12</button>
+                <button type="button" class="dna-choice-btn" data-value="16" role="radio" aria-checked="false">16</button>
+              </div>
+            </div>
+            <button class="btn primary" id="sim-path-btn" type="button">Lay the path</button>
+          </div>
+          <div class="dna-cal" id="sim-from-cal" role="dialog" aria-label="Choose a path start date" hidden>
+            <div class="cal-head">
+              <button class="cal-nav" id="sim-from-cal-prev" type="button" aria-label="Previous month">‹</button>
+              <div class="cal-month" id="sim-from-cal-month" aria-live="polite"></div>
+              <button class="cal-nav" id="sim-from-cal-next" type="button" aria-label="Next month">›</button>
+            </div>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+            </div>
+            <div class="cal-grid" id="sim-from-cal-grid"></div>
+            <div class="cal-foot">
+              <button class="cal-today" id="sim-from-cal-clear" type="button">Any date</button>
+              <button class="cal-today" id="sim-from-cal-today" type="button">Jump to today</button>
+            </div>
+          </div>
+          <div class="dna-cal" id="sim-to-cal" role="dialog" aria-label="Choose a path end date" hidden>
+            <div class="cal-head">
+              <button class="cal-nav" id="sim-to-cal-prev" type="button" aria-label="Previous month">‹</button>
+              <div class="cal-month" id="sim-to-cal-month" aria-live="polite"></div>
+              <button class="cal-nav" id="sim-to-cal-next" type="button" aria-label="Next month">›</button>
+            </div>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+            </div>
+            <div class="cal-grid" id="sim-to-cal-grid"></div>
+            <div class="cal-foot">
+              <button class="cal-today" id="sim-to-cal-clear" type="button">Any date</button>
+              <button class="cal-today" id="sim-to-cal-today" type="button">Jump to today</button>
+            </div>
+          </div>
+          <div class="sim-path" id="sim-path"></div>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2>2 · Run the channel</h2><span class="hint" id="sim-run-meta"></span></div>
+          <p class="hint">Each candidate is one weight per gate. It is poured through a window of the path, and it only replaces the flow already in the channel inside that same window. The temperature falls with the share of the budget spent: wide washes first, narrow ones once the walls stop moving. Every lane runs its own flow and the strongest reproduction wins. One sample is one match scored, and the rate is measured as the run goes — a run also stops at fifteen minutes of wall clock, so a budget larger than this machine can pour is cut off and reported with the samples it actually ran.</p>
+          <div class="process-row">
+            <div class="field">
+              <span>Samples</span>
+              <div class="dna-choice" id="sim-budget" role="radiogroup" aria-label="Samples">
+                <button type="button" class="dna-choice-btn" data-value="250000000" role="radio" aria-checked="false">250M</button>
+                <button type="button" class="dna-choice-btn is-on" data-value="1000000000" role="radio" aria-checked="true">1B</button>
+                <button type="button" class="dna-choice-btn" data-value="10000000000" role="radio" aria-checked="false">10B</button>
+                <button type="button" class="dna-choice-btn" data-value="100000000000" role="radio" aria-checked="false">100B</button>
+                <button type="button" class="dna-choice-btn" data-value="1000000000000" role="radio" aria-checked="false">1T</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Stop early at</span>
+              <div class="dna-choice" id="sim-target" role="radiogroup" aria-label="Stop early at">
+                <button type="button" class="dna-choice-btn is-on" data-value="0" role="radio" aria-checked="true">Never</button>
+                <button type="button" class="dna-choice-btn" data-value="0.12" role="radio" aria-checked="false">12% exact</button>
+                <button type="button" class="dna-choice-btn" data-value="0.14" role="radio" aria-checked="false">14% exact</button>
+                <button type="button" class="dna-choice-btn" data-value="0.16" role="radio" aria-checked="false">16% exact</button>
+              </div>
+            </div>
+            <button class="btn primary" id="sim-run" type="button">Run</button>
+            <button class="btn" id="sim-stop" type="button" disabled>Stop</button>
+          </div>
+          <div class="sim-live" id="sim-live" hidden>
+            <div class="sim-bar" aria-hidden="true"><span id="sim-bar-fill"></span></div>
+            <div class="stat-grid" id="sim-stats"></div>
+            <p class="hint" id="sim-live-note"></p>
+          </div>
+        </div>
+
+        <div id="sim-result"></div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2>3 · Select a date</h2><span class="hint" id="sim-select-meta"></span></div>
+          <p class="hint">The settled channel reads every fixture on the date as a Poisson grid of goals: the result is the most probable of the three, and the selected scoreline is the most probable scoreline inside that result. Only matches dated before it are read — no odds, no bookmaker price. For a date already played the actual result is shown beside the pick so the reproduction can be checked, never used.</p>
+          <div class="process-row">
+            <div class="field">
+              <span>Date</span>
+              <button class="btn dna-date-btn" id="sim-date-open" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <span id="sim-date-label">Choose a date</span>
+                <span aria-hidden="true">📅</span>
+              </button>
+              <input id="sim-date" type="hidden" />
+            </div>
+            <button class="btn primary" id="sim-select" type="button">Select</button>
+          </div>
+          <div class="dna-cal" id="sim-date-cal" role="dialog" aria-label="Choose a date" hidden>
+            <div class="cal-head">
+              <button class="cal-nav" id="sim-date-cal-prev" type="button" aria-label="Previous month">‹</button>
+              <div class="cal-month" id="sim-date-cal-month" aria-live="polite"></div>
+              <button class="cal-nav" id="sim-date-cal-next" type="button" aria-label="Next month">›</button>
+            </div>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+            </div>
+            <div class="cal-grid" id="sim-date-cal-grid"></div>
+            <div class="cal-foot">
+              <button class="cal-today" id="sim-date-cal-today" type="button">Jump to today</button>
+            </div>
+          </div>
+          <div id="sim-select-out"></div>
+          <div id="sim-match-out"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="unexpected-view" hidden aria-label="Unexpected outcomes">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Unexpected outcomes</h1>
+          <p>Ten models, one per outcome: home win, draw, away win, over 2.5, under 2.5, both teams to score, both teams not to, a first goal inside 21 minutes, a first goal after that, and no goal at all. Each model is trained on the matches in which its own outcome happened and on nothing else, so it learns what those matches look like instead of what separates them from the rest. Every price reaches a model as the probability it implies, with the bookmaker's margin taken out, and every name — competition, country, kick-off — is encoded as a number. Training is a run you start here; every rate beside a model is measured on held-out dates the models never saw.</p>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2>1 · Train the models</h2><span class="hint" id="un-meta">Loading…</span></div>
+          <p class="hint">The run replays the stored record in date order and writes each fixture's features from matches dated strictly before it, so a model never sees the match it is being fitted on. Then it fits the ten outcome densities on the training slice, tunes one temperature on the validation slice, and measures everything on the held-out slice after that. It takes about a minute and rewrites <code>data/unexpected-models.json</code>.</p>
+          <div class="process-row">
+            <button class="btn primary" id="un-train" type="button">Train the models</button>
+            <span class="hint" id="un-train-status"></span>
+          </div>
+          <div class="sim-live" id="un-live" hidden>
+            <div class="sim-bar" aria-hidden="true"><span id="un-bar-fill"></span></div>
+            <p class="hint" id="un-live-note"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2>2 · The ten models</h2><span class="hint" id="un-model-meta"></span></div>
+          <div id="un-models"></div>
+          <p class="hint">Each card is one model: how many matches it was trained on, the share of those matches it represents, the held-out precision and recall of its own outcome, and the pre-match values that sit furthest from the average in its matches. “Precision” is how often the match really ended that way when the model called it; “recall” is how many of that outcome's matches it caught.</p>
+          <p class="hint">The stored Why explanations are written after the final whistle, from in-match events, so they are deliberately not fed: a sentence that already knows the goals were scored would hand a model the answer. Everything those explanations are built from — the margin-free price, form, the table, the record — is in the feature set as a number, and every feature is listed by name on the model cards above.</p>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2>3 · Held-out score</h2><span class="hint" id="un-holdout-meta"></span></div>
+          <div id="un-holdout"></div>
+          <p class="hint" id="un-holdout-note">The market column is the same held-out matches scored by the de-vigged closing board alone — the number to beat. A model that does not beat it has not found value in its outcome; it is shown anyway, because a fabricated edge is worse than a measured one. Goals has no closing board of its own except the 2.5 line, and the timing group has no price at all, so no market column is shown for those.</p>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head"><h2>4 · Read a date</h2><span class="hint" id="un-board-meta"></span></div>
+          <p class="hint">Every fixture on the date is read by all ten models, then one betting market is selected for it. The selection weighs the model's disagreement with the margin-free price against the explained reasons the record has for that market failing: the causal mechanisms stored for past matches (a goalkeeper over-performing, a bench goal, a half-time swing, a comeback, a set-piece goal) are counted by how much more often the pick failed when they were present, and by how likely these two teams and this competition are to produce them. Reasons clearing 1% of failure risk are listed, so a rare but sharp failure mode still shows. A pick whose history fails for reasons this fixture looks likely to show is demoted behind a quieter one. “Unexpected” still marks a disagreement of at least seven points and at least 30% in absolute terms — a disagreement with the board, not a certainty.</p>
+          <p class="hint">Each fixture also carries the correct score the reads imply. The two goal expectations whose Poisson grid reproduces the result, 2.5-line and both-teams-to-score probabilities most closely are fitted, and the scoreline with the highest probability inside the model's favoured result is shown with its probability, the next likeliest scores and the goals expected. Where the three groups cannot agree on one score, the fit miss is printed rather than hidden — the score is a read of those probabilities, not a separately trained claim.</p>
+          <div class="process-row">
+            <label class="field"><span>Date</span><input id="un-date" type="date" data-date-picker /></label>
+            <button class="btn primary" id="un-board-btn" type="button">Read the date</button>
+          </div>
+          <div class="un-picker" id="un-picker" hidden>
+            <div class="un-picker-head">
+              <h3>Build your own list</h3>
+              <span class="hint" id="un-picker-meta"></span>
+            </div>
+            <p class="hint">Tick the markets you want, pick a confidence floor, and choose how many matches to list. Each fixture gives one pick — its best qualifying market — and the list keeps the most likely ones. The same last-7 rule as the winner picks applies here: a market that missed once in either side's last seven stored matches is held back and listed below the picks with the match that broke it, and a market that cannot be checked says so on its row. Every market must also land with one goal to spare: over 2.5 goals needs four goals or more in every one of those matches, under 2.5 needs one goal or less, over 9.5 corners needs eleven or more, a win needs a two-goal margin, and both teams to score needs two goals for each side. A 2-1 is therefore not enough for over 2.5, because one goal fewer would make it under. A pick that cleared the last 7 leads the list even when an unchecked read is more likely. A price is shown where the closing board has one. Corners and first team to score are not covered by the outcome models: corners come from stored corner counts and first team to score from the goal rates behind the scoreline, so their percentage is an unmeasured read and the row says so.</p>
+          <p class="hint">Double chance, the highest-scoring half, the half-time line and the total-goal bands are added the same strict way. A 1X passes only when the home side wins by two or draws exactly; 12 needs a two-goal margin either way. The higher-scoring half needs a two-goal lead in the half split. Half-time over 1.5 needs three first-half goals in every window match, and half-time under 1.5 needs none. A goal band keeps both edges a goal inside, so 2–4 goals asks for exactly three; the 0-goal and 1–2 bands have no room for that cushion, so they are listed as not offered. The half split and the goal bands are read from the goal rates the scoreline is fitted on, with the record's own first-half share, and double chance adds the result model's two calls. Their percentage is an unmeasured read, and the row says where it came from. A half-time check needs the half-time score of each window match. The website's recent-match line has only the full-time score, so the break score is read from the site's own day feed for every date in the window and kept by match. That is one request per match day (about two seconds and two megabytes each), cached for thirty days: the first board on a new range of dates waits for it, and a later board reuses it. Where a match still has no score, the row says the pick is not checked instead of passing it.</p>
+            <div class="un-picker-markets" id="un-picker-markets"></div>
+            <div class="un-picker-row">
+              <div class="un-picker-group">
+                <span>Confidence floor</span>
+                <div class="un-seg" id="un-picker-prob" role="group" aria-label="Confidence floor"></div>
+              </div>
+              <div class="un-picker-group">
+                <span>Matches to show</span>
+                <div class="un-seg" id="un-picker-count" role="group" aria-label="Matches to show"></div>
+              </div>
+            </div>
+            <div class="un-picker-actions">
+              <button class="btn primary" id="un-picker-show" type="button">Show matches</button>
+              <button class="btn" id="un-picker-all" type="button">Select all markets</button>
+              <button class="btn" id="un-picker-none" type="button">Clear markets</button>
+            </div>
+            <div id="un-picker-out"></div>
+          </div>
+          <p class="hint">Tap a match below to open its bet analyzer: every stat market the record can answer for those two sides, both sides of the line nearest the expected total, the markets the store cannot answer, and every model read ranked beside them so the surest selection has the field it beat behind it.</p>
+          <div id="un-board-out"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="second-view" hidden aria-label="Second half">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Second half</h1>
+          <p>Pick a date and the tab lists the fixtures most likely to score three or more goals after the break. The model works in layers: the league's own second-half rate, each side's first-half and second-half rates, the two sides read as one Poisson matchup, a set of measured ideas, one learned weight for each layer, and a calibration map fitted on a slice the weights did not see. Every number comes from the stored record before the fixture's date.</p>
+        </div>
+        <div class="card">
+          <div class="process-row">
+            <label class="field"><span>Date</span><input id="second-date" type="date" data-date-picker /></label>
+            <label class="field"><span>Matches to list</span><input id="second-limit" type="number" min="1" max="100" step="1" value="16" inputmode="numeric" /></label>
+            <button class="btn primary" id="second-run" type="button">Pick matches</button>
+            <span class="hint" id="second-meta"></span>
+          </div>
+          <p class="hint">A side needs at least four recorded halves to be picked; a fixture that fails that is listed below the picks with the reason. The chance shown is the calibrated chance of three or more goals in the second half, not a promise.</p>
+          <div id="second-out"></div>
+          <div id="second-empty" class="empty" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="incidents-view" hidden aria-label="Incidents">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Incidents</h1>
+          <p>Pick a date and the tab gives every fixture a chance of four incidents: 3+ goals, 4+ goals, a goal in both halves, and 3+ second-half goals. These are the goal-flow incidents the factor ledger scored above 0.55. The chance comes from the pre-match factors that scored in the ledger: market prices, league scoring rate, form and quality, rest, and player availability. The card is ranked by the average of the four chances. A finished match shows its stored result and marks each incident that hit.</p>
+        </div>
+        <div class="card">
+          <div class="process-row">
+            <label class="field"><span>Date</span><input id="inc-date" type="date" data-date-picker /></label>
+            <label class="field"><span>Matches to list</span><input id="inc-limit" type="number" min="1" max="100" step="1" value="16" inputmode="numeric" /></label>
+            <button class="btn primary" id="inc-run" type="button">Pick matches</button>
+            <span class="hint" id="inc-meta"></span>
+          </div>
+          <p class="hint">A red card, an own goal or a comeback stays near a coin flip before kick-off, so the tab does not list them. A missing input counts as the training average. No chance here is a promise.</p>
+          <div id="inc-out"></div>
+          <div id="inc-empty" class="empty" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="analysis-view" hidden aria-label="Analysis">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Analysis</h1>
+          <p>Pick a date and the tab predicts every stored fixture. Each match gets home, draw and away win chances, expected goals for each side, four goal lines and the most likely scores. The model reads only the pre-match factor groups that scored in the ledger: market prices, league scoring rate, form and quality, rest, and player availability. The day is ranked by the confidence of the result call. A finished match shows its stored score, marks the result call and marks each goal line.</p>
+        </div>
+        <div class="card">
+          <div class="process-row">
+            <label class="field"><span>Date</span><input id="an-date" type="date" data-date-picker /></label>
+            <button class="btn primary" id="an-run" type="button">Analyse matches</button>
+            <span class="hint" id="an-meta"></span>
+          </div>
+          <p class="hint">A missing input counts as the training average, not a guess. No chance here is a promise.</p>
+          <div id="an-out"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="late-view" hidden aria-label="Late goals">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Late goals</h1>
+          <p>Pick a date and the tab ranks the fixtures by measured evidence, not by team form. The record is searched for what actually goes with a loud second half and with a match that does not finish 0-0: how open the league's second halves are, both sides' rest, the table gap, and the half-time facts. Each card shows the measured rate behind it and how many stored matches that rate is built on. No condition in the record is present in every 3+ second-half match, so the tab does not claim a certain goal.</p>
+        </div>
+        <div class="card">
+          <div class="process-row">
+            <label class="field"><span>Date</span><input id="late-date" type="date" data-date-picker /></label>
+            <label class="field"><span>Matches to list</span><input id="late-limit" type="number" min="1" max="100" step="1" value="16" inputmode="numeric" /></label>
+            <button class="btn primary" id="late-run" type="button">Pick matches</button>
+            <span class="hint" id="late-meta"></span>
+          </div>
+          <p class="hint">Every fixture on the date is read. A league rate is pulled toward the whole record, so a league with few stored games cannot print a wild number. The evidence table under the picks shows the match counts, so you can judge each rate for yourself.</p>
+          <div id="late-out"></div>
+          <div id="late-empty" class="empty" hidden></div>
+        </div>
+      </div>
+    </section>
+
+        <section class="page" id="match-view" hidden aria-label="Live match simulation">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Live match</h1>
+          <p>Twenty-two players on a 105 × 68 m pitch, simulated on the server and streamed to this page: a 4-4-2 block that slides with the ball, pressing, passing lanes, shots, saves and tackles, with stamina draining as players sprint and a little noise creeping in as they tire. Each player's pace, stamina and weak foot come from the FIFA profile export in <code>data/raw/player_profiles</code>; the behaviour is hand-written, not the trained imitation policy. Pick two clubs and kick off — the clock runs faster than real time, and the speed is yours to change.</p>
+        </div>
+
+        <div class="card match-card">
+          <div class="match-top">
+            <div class="match-team"><span class="match-dot" id="match-home-dot"></span><b id="match-home-name">—</b></div>
+            <div class="match-score">
+              <strong id="match-score">0 – 0</strong>
+              <span id="match-clock">00:00</span>
+              <em id="match-status">Kick-off</em>
+            </div>
+            <div class="match-team is-away"><b id="match-away-name">—</b><span class="match-dot" id="match-away-dot"></span></div>
+          </div>
+          <div class="match-canvas-wrap"><canvas id="match-canvas" aria-label="Match pitch"></canvas></div>
+          <div class="match-fixtures">
+            <div class="match-fixtures-head">
+              <h2>Stored fixture</h2>
+              <span class="hint">From the pre-match card saved by <b>Process → Process date</b>. Pick one and run it with the squads the profile export holds.</span>
+            </div>
+            <div class="match-controls is-fixture">
+              <label class="field"><span>Fixture date</span><input id="match-fixture-date" type="date" data-date-picker data-date-empty="Choose a date" /></label>
+              <div class="field is-match-pick">
+                <span>Match</span>
+                <div class="fixture-pick">
+                  <button class="fixture-pick-open" id="match-fixture-open" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="match-fixture-list">
+                    <span id="match-fixture-label">Choose a match</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </button>
+                  <div class="fixture-pick-list" id="match-fixture-list" role="listbox" aria-label="Stored fixtures" hidden></div>
+                </div>
+              </div>
+              <button class="btn primary" id="match-fixture-run" type="button">Run this match</button>
+              <span class="hint" id="match-fixture-note">Loading stored fixtures…</span>
+            </div>
+          </div>
+          <div class="match-controls">
+            <span class="match-manual-label">Or pick any two clubs</span>
+            <div class="field">
+              <span>Home</span>
+              <div class="fixture-pick">
+                <button class="fixture-pick-open" id="match-home-open" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="match-home-list">
+                  <span id="match-home-label">Home club</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                <div class="fixture-pick-list" id="match-home-list" role="listbox" aria-label="Home club" hidden></div>
+              </div>
+            </div>
+            <div class="field">
+              <span>Away</span>
+              <div class="fixture-pick">
+                <button class="fixture-pick-open" id="match-away-open" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="match-away-list">
+                  <span id="match-away-label">Away club</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                <div class="fixture-pick-list" id="match-away-list" role="listbox" aria-label="Away club" hidden></div>
+              </div>
+            </div>
+            <button class="btn primary" id="match-start" type="button">Kick off</button>
+            <button class="btn" id="match-pause" type="button">Pause</button>
+            <div class="match-speeds" role="group" aria-label="Match speed">
+              <button class="btn small" type="button" data-speed="4">4×</button>
+              <button class="btn small is-active" type="button" data-speed="8">8×</button>
+              <button class="btn small" type="button" data-speed="16">16×</button>
+              <button class="btn small" type="button" data-speed="30">30×</button>
+              <button class="btn small" type="button" data-speed="50">50×</button>
+              <button class="btn small" type="button" data-speed="100">100×</button>
+            </div>
+            <span class="hint" id="match-live-note">Connecting…</span>
+          </div>
+          <div class="match-batch">
+            <div class="match-batch-controls">
+              <div class="field">
+                <span id="match-batch-runs-label">Simulations</span>
+                <div class="match-batch-stepper">
+                  <button class="btn" id="match-batch-minus" type="button" aria-label="Fewer simulations">−</button>
+                  <input id="match-batch-runs" type="number" min="1" max="50" step="1" value="10" inputmode="numeric" aria-labelledby="match-batch-runs-label" />
+                  <button class="btn" id="match-batch-plus" type="button" aria-label="More simulations">+</button>
+                </div>
+              </div>
+              <button class="btn" id="match-batch-run" type="button">Run simulations</button>
+              <span class="hint" id="match-batch-note">Replays the two teams on the pitch, from the first whistle, and lists the final score of every run. The live match above is not affected.</span>
+            </div>
+            <div class="match-batch-results" id="match-batch-results" hidden></div>
+          </div>
+          <div class="match-stats">
+            <div><b id="match-stat-possession">—</b><span>Possession</span></div>
+            <div><b id="match-stat-shots">—</b><span>Shots</span></div>
+            <div><b id="match-stat-ontarget">—</b><span>On target</span></div>
+            <div><b id="match-stat-passes">—</b><span>Passes · completed %</span></div>
+            <div><b id="match-stat-tackles">—</b><span>Tackles</span></div>
+            <div><b id="match-stat-distance">—</b><span>Distance (km)</span></div>
+          </div>
+        </div>
+
+        <div class="card" id="match-calibrate-card">
+          <div class="db-dates-head">
+            <h2>Simulation prediction</h2>
+            <span class="hint" id="match-adaptive-meta">The engine decides the count</span>
+          </div>
+          <p class="hint">Opening a stored match plays it off-screen until the answer settles, then shows the four markets together: the 1X2, both teams to score, the over/under 2.5-goal line and the top three correct scores. The button re-runs it.</p>
+          <p class="hint">Instead of a fixed number of replays, the engine adds them in small batches and stops when another batch could not change the answer: the picked outcome and the top three scorelines have held across three checks, the leader is clear of the runner-up by more than 1.2 combined standard errors, and the average goals have stopped moving. If that never happens it stops at the budget and says so rather than pretending it converged. Every replay is a full match on the same pitch, played off-screen.</p>
+          <p class="hint">The pick and the top three are not ranked by how often a score came up. Three reads are pooled: the simulation's own shares, an independent Dixon–Coles goal grid built from each side's recent goals and xG (it never watches a replay, so it cannot inherit its noise), and whether a scoreline survived the earlier checks. The by-frequency, goal-model and conservative reads are shown beside it, so a disagreement is visible instead of hidden. No price enters any of it.</p>
+          <div class="match-batch-controls">
+            <button class="btn primary" id="match-adaptive-run" type="button">Re-run the prediction</button>
+            <span class="hint" id="match-adaptive-note">Kick off or pick a stored fixture first. A settled fixture takes 18–30 s; an even one uses the whole budget.</span>
+          </div>
+          <div class="sim-pick" id="match-adaptive-out"></div>
+
+          <div class="db-dates-head sim-calibrate-sub">
+            <h2>Backtest a past date</h2>
+            <span class="hint" id="match-backtest-meta">From the stored fixture list</span>
+          </div>
+          <p class="hint">Every fixture on the date is replayed from the fixture list, with only the record dated before kick-off fed in — the stored result is used to mark the answer, never to set it. The top pick, the top three scorelines, the goal model and the by-frequency ranking are scored side by side, so a change to the engine can be measured instead of guessed. Default budget: four fixtures, at most thirty replays each.</p>
+          <div class="match-batch-controls">
+            <label class="field"><span>Date</span><input id="match-backtest-date" type="date" data-date-picker data-date-empty="Choose a date" /></label>
+            <label class="field is-backtest-limit"><span>Fixtures</span><input id="match-backtest-limit" type="number" min="1" max="12" step="1" value="4" inputmode="numeric" /></label>
+            <button class="btn" id="match-backtest-run" type="button">Backtest the date</button>
+            <span class="hint" id="match-backtest-note">A date whose fixtures have been processed, usually a few days back.</span>
+          </div>
+          <div id="match-backtest-out"></div>
+        </div>
+
+        <div class="match-grid">
+          <div class="card">
+            <div class="db-dates-head"><h2>Commentary</h2><span class="hint">goals, shots, saves, tackles</span></div>
+            <div class="match-feed" id="match-feed"></div>
+          </div>
+          <div class="card">
+            <div class="db-dates-head"><h2>Line-ups</h2><span class="hint">number · name · role · pace · stamina · weak foot · who is out</span></div>
+            <div class="match-lineups" id="match-lineups"></div>
+          </div>
+        </div>
+
+        <div class="card" id="match-context-card">
+          <div class="db-dates-head">
+            <h2>What the simulation is fed</h2>
+            <span class="hint" id="match-context-meta">Each side's last 20 matches, one by one</span>
+          </div>
+          <p class="hint">Every match below is read from the stored pre-match record for the side that played it — the score, and that match's own performance numbers (xG, shots, on target, possession, pass accuracy, corners, big chances, tackles, saves, cards). The engine walks the sequence instead of a single average: the conversion against xG, the shots per match, the pressing volume and the goals conceded set how each side finishes, shoots, presses and leaks in the simulation. The league snapshot and the injuries / suspensions on record are listed beside it. Matches dated on or after the fixture are never read.</p>
+          <div id="match-context-out"><p class="hint">Pick a stored fixture, or kick off two clubs, and the record both sides bring is listed here.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="slip-view" hidden aria-label="Bet slip builder">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Bet slip</h1>
+          <p>Give the simulation the total odds you want and it builds the card: it replays the stored fixtures on a date, prices each market it can read from BetExplorer, and keeps one leg per fixture. Of every combination whose combined odds land on your target, it picks the one whose legs are most likely to all come in. The probabilities are the simulation's own pooled read, not the bookmaker's; the prices are the books' averages with the margin left in.</p>
+        </div>
+
+        <div class="card">
+          <div class="db-dates-head">
+            <h2>Build a slip</h2>
+            <span class="hint" id="slip-meta">One leg per fixture</span>
+          </div>
+          <div class="match-batch-controls">
+            <label class="field"><span>Fixture date</span><input id="slip-date" type="date" data-date-picker data-date-empty="Choose a date" /></label>
+            <label class="field"><span>Target total odds</span><input id="slip-target" type="number" min="1.2" max="200" step="0.1" value="5" inputmode="decimal" /></label>
+            <label class="field"><span>Max legs</span><input id="slip-legs" type="number" min="1" max="10" step="1" value="5" inputmode="numeric" /></label>
+            <label class="field"><span>Fixtures to simulate</span><input id="slip-fixtures" type="number" min="1" max="10" step="1" value="6" inputmode="numeric" /></label>
+            <button class="btn primary" id="slip-run" type="button">Build the slip</button>
+            <span class="hint" id="slip-note">Loading the stored fixture dates…</span>
+          </div>
+          <p class="hint">Each fixture is replayed on the pitch from the fresh StatsHub record for this request. A date with more fixtures than the budget allows are taken in board order until the budget is used; fixtures with no squad or no odds page are listed below the slip instead of being guessed at. Each simulated fixture takes about twenty seconds, so the first build takes a minute or two; a repeat within five minutes returns the same slip.</p>
+          <div id="slip-out"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="library-view" hidden aria-label="Open data library">
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>Data</h1>
+          <p>The open-data library downloaded by <code>scripts/setup_data.py</code>: broadcast and optical tracking, event streams, player attributes and historical results. Every row is recounted from disk when this tab loads, so a deleted folder shows up as missing and the sizes are the real ones rather than the numbers last written to the manifest. The checks below are the kloppy load test from <code>data/processed/validation.json</code> — one tracking match and one event match parsed end to end, with frames, timestamps and player IDs intact.</p>
+        </div>
+        <div class="stat-grid" id="library-stats"></div>
+        <div class="card">
+          <div class="db-dates-head">
+            <h2>Datasets</h2>
+            <button class="btn small" id="library-refresh" type="button">Recount</button>
+          </div>
+          <p class="hint" id="library-meta"></p>
+          <div id="library-table"></div>
+          <p class="hint">Sizes are live. The “matches / rows” column is what the manifest recorded per source: fixtures with data for the tracking and event sets, player-versions for the attribute table, match rows for the results files. Only one tracking file each was pulled from SkillCorner and IDSSE; the rest are 90 MB and 400 MB per match, and <code>SKC_TRACKING_MATCHES</code> or <code>IDSSE_TRACKING_MATCHES</code> raises the cap before a re-run.</p>
+        </div>
+        <div class="card">
+          <div class="db-dates-head"><h2>Load checks</h2><span class="hint">kloppy</span></div>
+          <div id="library-checks"></div>
+          <p class="hint">Licences are per source and differ: SkillCorner is MIT, IDSSE is CC BY 4.0 and needs citation, StatsBomb is research-only with no redistribution, and the Metrica sample has no formal licence — credit it and treat it as research use.</p>
+        </div>
+      </div>
+    </section>
+
+    <script src="/datepicker.js?v=4" defer></script>
+    <script src="/app.js?v=25" defer></script>
+    <script src="/predict.js?v=27" defer></script>
+    <script src="/models.js?v=12" defer></script>
+    <script src="/report.js?v=16" defer></script>
+    <script src="/detail.js?v=65" defer></script>
+    <script src="/process.js?v=66" defer></script>
+    <script src="/datasets.js?v=8" defer></script>
+    <script src="/dna.js?v=39" defer></script>
+    <script src="/lab.js?v=1" defer></script>
+    <script src="/reality.js?v=5" defer></script>
+    <script src="/unexpected.js?v=19" defer></script>
+    <script src="/late.js?v=8" defer></script>
+    <script src="/second-half.js?v=1" defer></script>
+    <script src="/incidents.js?v=1" defer></script>
+    <script src="/analysis.js?v=1" defer></script>
+    <script src="/library.js?v=1" defer></script>
+    <script src="/match.js?v=21" defer></script>
+    <script src="/slip.js?v=1" defer></script>
   </body>
 </html>

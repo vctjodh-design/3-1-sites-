@@ -65,6 +65,8 @@ const state = {
     standingsExpanded: false,
     returnScroll: 0,
     requestId: 0,
+    simPrediction: null,
+    simToken: 0,
   },
 };
 
@@ -183,25 +185,19 @@ function showError(message) {
 function showEmpty(data) {
   const sync = data?.sync;
   let message = 'There are no football fixtures listed for this date. Try another day.';
-  if (sync && !sync.available) {
-    message =
-      sync.reason ||
-      'StatsHub stats are unavailable, so fixtures cannot be matched across both sites.';
-  } else if (sync && sync.error) {
-    message = `${sync.error} Matches are only shown when both sites list the same fixture.`;
-  } else if (sync && sync.betexplorerMatches > 0) {
-    message = `BetExplorer lists ${sync.betexplorerMatches} match${
-      sync.betexplorerMatches === 1 ? '' : 'es'
-    } for this date, but none of them have a matching StatsHub fixture yet.`;
+  if (sync?.error) {
+    message = sync.error;
+  } else if (sync?.available === false && sync.betexplorerMatches > 0) {
+    message = `BetExplorer lists ${sync.betexplorerMatches} fixture(s) for this date, but the board came back empty. Reload in a moment.`;
   }
 
   fixturesEl.setAttribute('aria-busy', 'false');
-  fixturesEl.innerHTML = `
+  fixturesEl.innerHTML = `${syncBanner(data)}
     <div class="state">
       <div class="state-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M9 15h6"/></svg>
       </div>
-      <h2>No matched fixtures</h2>
+      <h2>No fixtures</h2>
       <p>${escapeHtml(message)}</p>
       <button class="btn" type="button" data-action="today">Go to today</button>
     </div>`;
@@ -285,9 +281,28 @@ function matchMarkup(match, leagueName) {
       data-match-url="${escapeHtml(matchUrl)}"
       data-sh-id="${escapeHtml(shId)}"
       data-league="${escapeHtml(leagueName || '')}"
+      data-home="${escapeHtml(match.home || '')}"
+      data-away="${escapeHtml(match.away || '')}"
+      data-home-logo="${escapeHtml(match.homeLogo || '')}"
+      data-away-logo="${escapeHtml(match.awayLogo || '')}"
+      data-home-score="${match.homeScore ?? ''}"
+      data-away-score="${match.awayScore ?? ''}"
+      data-state="${escapeHtml(match.status || '')}"
+      data-time="${escapeHtml(match.time || '')}"
       aria-label="${escapeHtml(label)}. Show match details"
     >${rowInner}
     </a>`;
+}
+
+function syncBanner(data) {
+  const sync = data?.sync;
+  if (!sync || (sync.available !== false && !sync.error)) return '';
+  const reason = sync.reason || sync.error || 'The second source could not be reached.';
+  return `
+    <div class="sync-banner" role="status">
+      <b>StatsHub unavailable — match stats may be missing.</b>
+      <span>${escapeHtml(reason)} Every fixture from a tracked competition is still shown; the ones StatsHub would have paired simply have no pre-match stats.</span>
+    </div>`;
 }
 
 function updateFooterSync(data) {
@@ -295,16 +310,13 @@ function updateFooterSync(data) {
   const sync = data?.sync;
   if (!sync) return;
 
-  if (!sync.available) {
-    footTimeEl.textContent = 'StatsHub sync unavailable · showing no fixtures until both sites match.';
-    return;
-  }
-  if (sync.error) {
-    footTimeEl.textContent = 'StatsHub unavailable right now · matches cannot be verified.';
+  const total = sync.betexplorerMatches ?? 0;
+  if (sync.available === false) {
+    footTimeEl.textContent = `${total} fixtures in tracked competitions · StatsHub unavailable, stats may be missing`;
     return;
   }
 
-  footTimeEl.textContent = `${sync.matched ?? 0} matches on both sites · odds from BetExplorer · times in ${sync.timezone.betexplorer}`;
+  footTimeEl.textContent = `${total} fixtures in tracked competitions · ${sync.paired ?? 0} paired with StatsHub · odds from BetExplorer · kick-off times as listed there`;
 }
 
 function render(data) {
@@ -317,7 +329,7 @@ function render(data) {
     return;
   }
 
-  fixturesEl.innerHTML = data.leagues
+  fixturesEl.innerHTML = syncBanner(data) + data.leagues
     .map(
       (league) => `
         <section class="league" data-key="${escapeHtml(league.key)}">
@@ -811,6 +823,7 @@ function detailOdds(data) {
 
 const DETAIL_TABS = [
   ['match', 'Match'],
+  ['analysis', 'Analysis'],
   ['report', 'Report'],
   ['players', 'Players'],
   ['teams', 'Teams'],
@@ -818,6 +831,7 @@ const DETAIL_TABS = [
   ['heatmaps', 'Heatmaps'],
   ['h2h', 'H2H'],
   ['odds', 'Odds'],
+  ['models', 'Prediction'],
 ];
 
 const MATRIX_STATS = [
@@ -919,7 +933,8 @@ function statText(value, suffix = '') {
 
 function detailTabs(data) {
   const tabs = DETAIL_TABS.filter(
-    ([key]) => data.statshub || ['match', 'report', 'h2h', 'odds'].includes(key),
+    ([key]) =>
+      data.statshub || ['match', 'analysis', 'report', 'h2h', 'odds', 'models'].includes(key),
   );
   const active = tabs.some(([key]) => key === state.detail.tab) ? state.detail.tab : 'match';
   state.detail.tab = active;
@@ -1356,7 +1371,7 @@ function reportHero(data) {
     first ? `HT ${first.home}-${first.away}` : null,
     `${total} goal${total === 1 ? '' : 's'}`,
     btts === null ? null : btts ? 'BTTS yes' : 'BTTS no',
-    result ? (result === '1' ? `${home} win` : result === '2' ? `${away} win` : 'Draw') : null,
+    result ? (result === '1' ? 'Home win' : result === '2' ? 'Away win' : 'Draw') : null,
   ].filter(Boolean);
 
   const statusLabel =
@@ -1389,9 +1404,9 @@ function reportMarkets(data) {
 
   if (one) {
     for (const [column, label] of [
-      ['1', reportSideName(data, 'home')],
+      ['1', 'Home win'],
       ['X', 'Draw'],
-      ['2', reportSideName(data, 'away')],
+      ['2', 'Away win'],
     ]) {
       const price = bestPrice(one, column);
       if (!price) continue;
